@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Box.V2;
@@ -13,7 +12,7 @@ namespace Decisions.Box.Steps;
 [AutoRegisterMethodsOnClass(true, "Integration/Box/Files")]
 public class FileSteps
 {
-    public void UploadFile(FileData fileData, string parentFolderId)
+    public FolderItem UploadFile(FileData fileData, string parentFolderId)
     {
         BoxClient client = ModuleSettingsAccessor<BoxSettings>.GetSettings().GetClient();
         
@@ -24,8 +23,10 @@ public class FileSteps
             Parent = new BoxFolderRequest { Id = parentFolderId }
         };
 
-        Task t = Task.Run(async () => { await client.FilesManager.UploadAsync(fileRequest, file); });
+        Task<BoxFile> t = Task.Run(() => client.FilesManager.UploadAsync(fileRequest, file));
         t.Wait();
+
+        return BoxItemHelper.ToFolderItem(t.Result);
     }
 
     public FileData DownloadFile(string fileId, string fileName)
@@ -49,28 +50,7 @@ public class FileSteps
     {
         BoxClient client = ModuleSettingsAccessor<BoxSettings>.GetSettings().GetClient();
 
-        Task<FolderItem[]> t = Task.Run(async () =>
-        {
-            BoxCollection<BoxItem> items = await client.FoldersManager.GetFolderItemsAsync(folderId, 500, 0);
-            
-            var entries = new List<FolderItem>();
-            foreach (var item in items.Entries)
-            {
-                if (item.Type == "file")
-                {
-                    entries.Add(new FolderItem()
-                    {
-                        name = item.Name,
-                        etag = item.ETag,
-                        id = item.Id,
-                        sequence_id = item.SequenceId,
-                        type = item.Type,
-                    });
-                }
-            }
-
-            return entries.ToArray();
-        });
+        Task<FolderItem[]> t = Task.Run(() => BoxItemHelper.GetItemsAsync(client.FoldersManager, folderId, "file"));
         t.Wait();
 
         return t.Result;

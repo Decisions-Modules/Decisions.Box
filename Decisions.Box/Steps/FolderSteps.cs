@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using Box.V2;
 using Box.V2.Models;
 using DecisionsFramework.Design.Flow;
@@ -10,7 +9,7 @@ namespace Decisions.Box.Steps;
 [AutoRegisterMethodsOnClass(true, "Integration/Box/Folders")]
 public class FolderSteps
 {
-    public void CreateFolder(string folderName, string parentFolderId)
+    public FolderItem CreateFolder(string folderName, string parentFolderId)
     {
         BoxClient client = ModuleSettingsAccessor<BoxSettings>.GetSettings().GetClient();
         
@@ -20,39 +19,17 @@ public class FolderSteps
             Parent = new BoxRequestEntity() { Id = parentFolderId }
         };
 
-        Task t = Task.Run(async () =>
-        {
-            BoxFolder folder = await client.FoldersManager.CreateAsync(request);
-        });
+        Task<BoxFolder> t = Task.Run(() => client.FoldersManager.CreateAsync(request));
         t.Wait();
+
+        return BoxItemHelper.ToFolderItem(t.Result);
     }
 
     public FolderItem[] GetFolderList(string folderId)
     {
         BoxClient client = ModuleSettingsAccessor<BoxSettings>.GetSettings().GetClient();
 
-        Task<FolderItem[]> t = Task.Run(async () =>
-        {
-            BoxCollection<BoxItem> items = await client.FoldersManager.GetFolderItemsAsync(folderId, 500, 0);
-            
-            var entries = new List<FolderItem>();
-            foreach (var item in items.Entries)
-            {
-                if (item.Type == "folder")
-                {
-                    entries.Add(new FolderItem()
-                    {
-                        name = item.Name,
-                        etag = item.ETag,
-                        id = item.Id,
-                        sequence_id = item.SequenceId,
-                        type = item.Type,
-                    });
-                }
-            }
-
-            return entries.ToArray();
-        });
+        Task<FolderItem[]> t = Task.Run(() => BoxItemHelper.GetItemsAsync(client.FoldersManager, folderId, "folder"));
         t.Wait();
         
         return t.Result;
